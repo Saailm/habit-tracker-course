@@ -1,0 +1,16 @@
+import {useState,useRef} from 'react';
+import {motion,AnimatePresence} from 'framer-motion';
+import {FiTrash2,FiCheck,FiEdit2} from 'react-icons/fi';
+import HabitButton from '../HabitButton/HabitButton';
+import type {Habit} from '../../types/habits';
+import styles from './HabitList.module.scss';
+interface Props{habits:Habit[];onMark:(id:number)=>Promise<boolean>;onDelete:(id:number)=>Promise<void>;onEdit:(id:number,name:string)=>Promise<boolean>;busy:boolean}
+export default function HabitList({habits,onMark,onDelete,onEdit,busy}:Props){
+ const [editingId,setEditingId]=useState<number|null>(null),[value,setValue]=useState(''),[manual,setManual]=useState(false);
+ const saving=useRef(false);
+ function start(h:Habit){setEditingId(h.id);setValue(h.name)}
+ function cancel(){setEditingId(null)}
+ async function save(h:Habit){if(saving.current||editingId!==h.id)return;const name=value.trim();if(!name){cancel();return}if(name===h.name){cancel();return}saving.current=true;try{if(await onEdit(h.id,name))cancel()}finally{saving.current=false}}
+ return <><div className={styles.toolbar}><span>{habits.length} привычек в списке</span><label><input type="checkbox" checked={manual} onChange={e=>{cancel();setManual(e.target.checked)}}/> Ручное сохранение / двойной клик</label></div>{!habits.length&&<p className={styles.empty}>Список пока пуст. Добавьте первую привычку!</p>}<motion.div className={styles.grid} variants={{hidden:{opacity:0},visible:{opacity:1,transition:{staggerChildren:.1}}}} initial="hidden" animate="visible"><AnimatePresence>{habits.map((h,index)=><motion.article layout key={h.id} className={styles.card} variants={{hidden:{opacity:0,y:20},visible:{opacity:1,y:0}}} exit={{opacity:0,x:-35}} whileHover={{scale:1.01}}><div className={styles.top}><span className={styles.number}>#{String(index+1).padStart(2,'0')}</span><span className={h.progress>=100?styles.done:styles.badge}>{h.progress>=100?'Выполнено':'В процессе'}</span></div>{editingId===h.id?<div className={styles.edit}><input aria-label="Название привычки" autoFocus maxLength={100} value={value} onChange={e=>setValue(e.target.value)} onBlur={()=>{if(!manual)void save(h)}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setEditingId(null)}if(e.key==='Enter'){e.preventDefault();void save(h)}}}/>{manual&&<div><button onClick={()=>void save(h)}>Сохранить</button><button onClick={cancel}>Отменить</button></div>}</div>:<button className={styles.name} onClick={()=>{if(!manual)start(h)}} onDoubleClick={()=>{if(manual)start(h)}} title={manual?'Двойной клик для редактирования':'Нажмите для редактирования'}>{h.name}<FiEdit2 aria-hidden="true"/></button>}<div className={styles.progress}><span>Прогресс</span><strong>{h.progress}%</strong></div><div className={styles.track} role="progressbar" aria-valuenow={h.progress} aria-valuemin={0} aria-valuemax={100} aria-label={h.name}><motion.div initial={false} animate={{width:h.progress+'%'}}/></div><div className={styles.actions}><HabitButton text={<FiTrash2/>} label={'Удалить '+h.name} className={styles.delete} disabled={busy} onClick={()=>void onDelete(h.id)}/><HabitButton text={<><FiCheck/> {h.progress===100?'Готово':'Отметить выполнение'}</>} disabled={busy||h.progress===100} onClick={()=>void onMark(h.id)}/></div></motion.article>)}</AnimatePresence></motion.div></>
+}
+

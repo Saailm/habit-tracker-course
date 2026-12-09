@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+dist/
+.env*
+*.log
+.DS_Store
+.vscode/
+db.e2e.json
